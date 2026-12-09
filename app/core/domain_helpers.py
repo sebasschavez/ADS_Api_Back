@@ -12,6 +12,7 @@ Acciones principales:
 """
 
 from decimal import Decimal, ROUND_HALF_UP
+from datetime import date
 from typing import List, Optional
 from fastapi import HTTPException, status
 from sqlmodel import Session, select, col
@@ -29,6 +30,25 @@ from app.models_base import (
 def redondear_2(valor: Decimal) -> Decimal:
     """Redondea un importe o porcentaje Decimal a 2 decimales con ROUND_HALF_UP."""
     return valor.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+
+def validar_programacion_concepto(
+    obra: Obras,
+    inicio: Optional[date],
+    fin: Optional[date],
+) -> None:
+    """Rechaza fechas invertidas o fuera del contrato con HTTP 400.
+
+    Un concepto puede guardarse sin programación o con fechas parciales; toda
+    fecha proporcionada debe pertenecer al plazo contractual inclusivo.
+    """
+    if inicio is not None and fin is not None and fin < inicio:
+        raise HTTPException(400, "La fecha final del concepto no puede preceder a la inicial.")
+    for fecha in (inicio, fin):
+        if fecha is not None and not obra.fecha_inicio <= fecha <= obra.fecha_fin:
+            raise HTTPException(
+                400, "Las fechas del concepto deben estar dentro del plazo contractual de la obra."
+            )
 
 
 def validar_max_dos_decimales(

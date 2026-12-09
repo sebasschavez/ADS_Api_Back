@@ -34,6 +34,7 @@ ALGORITHM = "HS256"
 
 
 def _leer_entero_env(nombre: str, default: int) -> int:
+    """Lee una configuración entera positiva o conserva el valor predeterminado."""
     raw = os.getenv(nombre, "").strip()
     if not raw:
         return default
@@ -44,7 +45,7 @@ def _leer_entero_env(nombre: str, default: int) -> int:
         return default
 
 
-# RNF-SEG-05: Invalida la sesión tras 20 minutos de inactividad (configurable en .env)
+# RNF-SEG-05: Vigencia absoluta del JWT; las escrituras pueden renovar el token.
 ACCESS_TOKEN_EXPIRE_MINUTES = _leer_entero_env("ACCESS_TOKEN_EXPIRE_MINUTES", 20)
 JWT_REFRESH_THRESHOLD_MINUTES = _leer_entero_env("JWT_REFRESH_THRESHOLD_MINUTES", 10)
 
@@ -52,7 +53,7 @@ EXTENSIONES_PROHIBIDAS = {".exe", ".js", ".bat", ".cmd", ".sh", ".ps1", ".php", 
 
 
 def get_password_hash(plain_text: str) -> str:
-    """Encripta contraseñas o firmas electrónicas usando bcrypt con factor de costo 12 (RNF-SEG-01)."""
+    """Genera un hash de contraseña bcrypt con sal aleatoria y costo 12 (RNF-SEG-01)."""
     salt = bcrypt.gensalt(rounds=12)
     return bcrypt.hashpw(plain_text.encode("utf-8"), salt).decode("utf-8")
 
@@ -144,6 +145,7 @@ def validar_formato_y_tamano_archivo(
 
 
 def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -> str:
+    """Firma una copia de los claims e incorpora una fecha absoluta de expiración UTC."""
     to_encode = data.copy()
     expire_minutes = _leer_entero_env("ACCESS_TOKEN_EXPIRE_MINUTES", ACCESS_TOKEN_EXPIRE_MINUTES)
     expire = datetime.now(timezone.utc) + (
@@ -154,12 +156,13 @@ def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -
 
 
 def decode_access_token(token: str) -> dict:
+    """Valida firma y vencimiento; convierte errores JWT a HTTP 401."""
     try:
         return jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
     except jwt.ExpiredSignatureError:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="La sesión ha expirado por inactividad (20 minutos). Inicie sesión nuevamente.",
+            detail="El token de sesión ha expirado. Inicie sesión nuevamente.",
             headers={"WWW-Authenticate": "Bearer"},
         )
     except jwt.InvalidTokenError:

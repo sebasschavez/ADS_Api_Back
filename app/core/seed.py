@@ -7,7 +7,7 @@ Contexto del módulo:
 
 Acciones principales:
     - `seed_catalogos_base`: Inserta o completa los catálogos institucionales sin duplicar.
-    - `seed_usuarios_demo` / ejecución CLI (`python -m app.core.seed`): Crea cuentas semilla.
+    - `run_seed` / ejecución CLI (`python -m app.core.seed`): Inicializa el esquema y los datos.
 """
 
 from decimal import Decimal
@@ -353,6 +353,7 @@ def seed_catalogos_base(session: Session) -> None:
 
 
 def run_seed() -> None:
+    """Inicializa el esquema y confirma los catálogos y usuarios semilla."""
     init_db()
     with Session(engine) as session:
         seed_catalogos_base(session)

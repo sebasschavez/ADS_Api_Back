@@ -10,6 +10,7 @@ Clases contenidas:
     - `ObraContratoService`: CRUD de obras, contratos, anticipos por ejercicio fiscal y pólizas.
 """
 
+from app.core.asignaciones import filtro_asignacion_vigente
 from datetime import date
 from decimal import Decimal
 from typing import List, Optional
@@ -183,11 +184,7 @@ class ObraContratoService:
                 col(ObrasAsignaciones.id_obra) == col(Obras.id_obra),
             ).where(
                 ObrasAsignaciones.id_usuario == current_user.id_usuario,
-                col(ObrasAsignaciones.fecha_inicio_asignacion) <= hoy,
-                or_(
-                    col(ObrasAsignaciones.fecha_fin_asignacion).is_(None),
-                    col(ObrasAsignaciones.fecha_fin_asignacion) >= hoy,
-                ),
+                filtro_asignacion_vigente(hoy),
             )
 
         if q and q.strip():

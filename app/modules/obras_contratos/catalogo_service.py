@@ -18,7 +18,7 @@ from typing import Dict, List, Optional
 from fastapi import HTTPException, status
 from sqlmodel import Session, col, or_, select
 
-from app.core.domain_helpers import redondear_2
+from app.core.domain_helpers import redondear_2, validar_programacion_concepto
 from app.core.security import (
     revalidar_credenciales_y_firmar_sat,
     validar_formato_y_tamano_archivo,
@@ -487,6 +487,7 @@ class CatalogoConceptosService:
         ids_maestro_lote: set[int] = set()
         claves_lote: set[str] = set()
         for item in conceptos_in:
+            validar_programacion_concepto(obra, item.fecha_inicio_programada, item.fecha_fin_programada)
             if item.id_obra is not None and item.id_obra != id_obra:
                 raise HTTPException(
                     status_code=400,
@@ -851,6 +852,12 @@ class CatalogoConceptosService:
             raise HTTPException(status_code=404, detail="Concepto maestro asociado no encontrado.")
 
         datos = concepto_in.model_dump(exclude_unset=True)
+        obra = ObraContratoService.obtener_obra(session, concepto.id_obra)
+        validar_programacion_concepto(
+            obra,
+            datos.get("fecha_inicio_programada", concepto.fecha_inicio_programada),
+            datos.get("fecha_fin_programada", concepto.fecha_fin_programada),
+        )
         nueva_part = datos.pop("partida", None)
         nueva_sub = datos.pop("subpartida", None)
         if nueva_part is not None or nueva_sub is not None:
@@ -1001,77 +1008,86 @@ class CatalogoConceptosService:
         ip_origen: str,
     ) -> models.ConceptoCatalogoPublic:
         """Inyecta un concepto extraordinario respaldado por dictamen APU PDF y firma SAT del Residente."""
-        obra = ObraContratoService.obtener_obra(session, inyeccion_in.id_obra)
-        validar_formato_y_tamano_archivo(inyeccion_in.dictamen_apu_url, (".pdf",))
-
-        revalidar_credenciales_y_firmar_sat(
-            correo_confirmacion=inyeccion_in.correo_confirmacion,
-            password_confirmacion=inyeccion_in.password_confirmacion,
-            usuario=residente,
-            entidad="CONCEPTO_EXTRAORDINARIO",
-            id_referencia=obra.id_obra,
-            cadena_original=(
-                f"APU-EXTRAORDINARIO:OBRA:{obra.id_obra}-"
-                f"CLAVE:{inyeccion_in.clave_concepto.strip().upper()}"
-            ),
-        )
-
-        clave_norm = inyeccion_in.clave_concepto.strip().upper()
-        duplicado = session.exec(
-            select(ObraConceptos)
-            .join(CatConceptosMaestro)
-            .where(
-                ObraConceptos.id_obra == obra.id_obra,
-                CatConceptosMaestro.clave_concepto == clave_norm,
+        try:
+            obra = ObraContratoService.obtener_obra(session, inyeccion_in.id_obra)
+            validar_programacion_concepto(
+                obra, inyeccion_in.fecha_inicio_programada, inyeccion_in.fecha_fin_programada
             )
-        ).first()
-        if duplicado:
-            raise HTTPException(
-                status_code=400,
-                detail=f"RN-SUPT-01.2: La clave '{clave_norm}' ya existe en el catálogo de esta obra.",
+            validar_formato_y_tamano_archivo(inyeccion_in.dictamen_apu_url, (".pdf",))
+
+            revalidar_credenciales_y_firmar_sat(
+                correo_confirmacion=inyeccion_in.correo_confirmacion,
+                password_confirmacion=inyeccion_in.password_confirmacion,
+                usuario=residente,
+                entidad="CONCEPTO_EXTRAORDINARIO",
+                id_referencia=obra.id_obra,
+                cadena_original=(
+                    f"APU-EXTRAORDINARIO:OBRA:{obra.id_obra}-"
+                    f"CLAVE:{inyeccion_in.clave_concepto.strip().upper()}"
+                ),
             )
 
-        tipo_ext = session.exec(
-            select(CatTipoConcepto).where(CatTipoConcepto.clave == "EXTRAORDINARIO")
-        ).first()
+            clave_norm = inyeccion_in.clave_concepto.strip().upper()
+            duplicado = session.exec(
+                select(ObraConceptos)
+                .join(CatConceptosMaestro)
+                .where(
+                    ObraConceptos.id_obra == obra.id_obra,
+                    CatConceptosMaestro.clave_concepto == clave_norm,
+                )
+            ).first()
+            if duplicado:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"RN-SUPT-01.2: La clave '{clave_norm}' ya existe en el catálogo de esta obra.",
+                )
 
-        id_sub_ext = CatalogoConceptosService._resolver_o_crear_subpartida(
-            session, inyeccion_in.partida, inyeccion_in.subpartida
-        )
-        maestro_ext = CatalogoConceptosService._upsert_concepto_maestro(
-            session=session,
-            id_subpartida=id_sub_ext,
-            id_unidad=inyeccion_in.id_unidad,
-            clave_concepto=clave_norm,
-            descripcion=inyeccion_in.descripcion,
-            precio_referencia=inyeccion_in.precio_unitario,
-        )
-        nuevo_ext = ObraConceptos(
-            id_obra=obra.id_obra,
-            id_concepto_maestro=maestro_ext.id_concepto_maestro,
-            id_tipo_concepto=tipo_ext.id_tipo_concepto if tipo_ext else 2,
-            cantidad_presupuestada=inyeccion_in.cantidad_presupuestada,
-            cantidad_adicional_autorizada=Decimal("0.00"),
-            precio_unitario=inyeccion_in.precio_unitario,
-            fecha_inicio_programada=inyeccion_in.fecha_inicio_programada,
-            fecha_fin_programada=inyeccion_in.fecha_fin_programada,
-            dictamen_apu_url=inyeccion_in.dictamen_apu_url,
-            autorizado_por_residente=False,
-        )
-        session.add(nuevo_ext)
-        session.commit()
-        session.refresh(nuevo_ext)
+            tipo_ext = session.exec(
+                select(CatTipoConcepto).where(CatTipoConcepto.clave == "EXTRAORDINARIO")
+            ).first()
 
-        AuditoriaService.registrar_evento(
-            session=session,
-            id_usuario=residente.id_usuario,
-            id_obra=obra.id_obra,
-            tipo_accion="AUTORIZACION",
-            accion_ejecutada="INYECCION_CONCEPTO_EXTRAORDINARIO_APU",
-            descripcion=f"Concepto extraordinario {clave_norm} autorizado con APU",
-            ip_origen=ip_origen,
-        )
-        return CatalogoConceptosService.enriquecer_concepto(session, nuevo_ext)
+            id_sub_ext = CatalogoConceptosService._resolver_o_crear_subpartida(
+                session, inyeccion_in.partida, inyeccion_in.subpartida
+            )
+            maestro_ext = CatalogoConceptosService._upsert_concepto_maestro(
+                session=session,
+                id_subpartida=id_sub_ext,
+                id_unidad=inyeccion_in.id_unidad,
+                clave_concepto=clave_norm,
+                descripcion=inyeccion_in.descripcion,
+                precio_referencia=inyeccion_in.precio_unitario,
+            )
+            nuevo_ext = ObraConceptos(
+                id_obra=obra.id_obra,
+                id_concepto_maestro=maestro_ext.id_concepto_maestro,
+                id_tipo_concepto=tipo_ext.id_tipo_concepto if tipo_ext else 2,
+                cantidad_presupuestada=inyeccion_in.cantidad_presupuestada,
+                cantidad_adicional_autorizada=Decimal("0.00"),
+                precio_unitario=inyeccion_in.precio_unitario,
+                fecha_inicio_programada=inyeccion_in.fecha_inicio_programada,
+                fecha_fin_programada=inyeccion_in.fecha_fin_programada,
+                dictamen_apu_url=inyeccion_in.dictamen_apu_url,
+                autorizado_por_residente=False,
+            )
+            session.add(nuevo_ext)
+            session.flush()
+
+            AuditoriaService.registrar_evento(
+                session=session,
+                id_usuario=residente.id_usuario,
+                id_obra=obra.id_obra,
+                tipo_accion="AUTORIZACION",
+                accion_ejecutada="INYECCION_CONCEPTO_EXTRAORDINARIO_APU",
+                descripcion=f"Concepto extraordinario {clave_norm} autorizado con APU",
+                ip_origen=ip_origen,
+                confirmar=False,
+            )
+            respuesta = CatalogoConceptosService.enriquecer_concepto(session, nuevo_ext)
+            session.commit()
+            return respuesta
+        except Exception:
+            session.rollback()
+            raise
 
     @staticmethod
     def inyectar_concepto_extraordinario(

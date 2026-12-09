@@ -34,6 +34,14 @@ def init_db() -> None:
     SQLModel.metadata.create_all(engine)
 
 def get_session() -> Generator[Session, None, None]:
-    """Inyección de dependencias para proveer la sesión de base de datos."""
+    """Entrega una sesión; revierte cambios pendientes si la petición falla.
+
+    Los servicios son responsables de confirmar su unidad de trabajo. Un rollback
+    aquí no puede deshacer commits que un servicio ya haya confirmado.
+    """
     with Session(engine) as session:
-        yield session
+        try:
+            yield session
+        except Exception:
+            session.rollback()
+            raise

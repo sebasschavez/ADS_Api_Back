@@ -18,6 +18,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import List, Literal, Optional
 from sqlmodel import Field, SQLModel
+from pydantic import field_validator
 
 
 # =====================================================================
@@ -66,6 +67,14 @@ class ObraUpdate(SQLModel):
     presupuesto_total: Optional[Decimal] = Field(default=None, gt=0)
     fecha_inicio: Optional[date] = None
     fecha_fin: Optional[date] = None
+
+    @field_validator("nombre_obra", "presupuesto_total", "fecha_inicio", "fecha_fin", mode="before")
+    @classmethod
+    def rechazar_nulos_explicitos(cls, valor):
+        """Permite omitir un campo, pero impide vaciar columnas obligatorias."""
+        if valor is None:
+            raise ValueError("Este campo no admite null; omítalo para conservar su valor.")
+        return valor
 
 
 class ObraPublic(SQLModel):

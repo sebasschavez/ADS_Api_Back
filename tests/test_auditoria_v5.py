@@ -18,6 +18,11 @@ from sqlalchemy.orm import configure_mappers
 from sqlalchemy.pool import StaticPool
 from sqlmodel import Session, SQLModel, create_engine, select
 
+from tests.fixtures_archivos import pdf_prueba, imagen_prueba
+
+os.environ.setdefault("DATABASE_URL", "sqlite://")
+os.environ.setdefault("SECRET_KEY", "test-secret-key-integracion-ads-minimo-32-chars")
+
 ROOT_DIR = Path(__file__).resolve().parents[1]
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
@@ -69,7 +74,7 @@ def _auth_header(usuario: Usuarios) -> dict[str, str]:
 
 
 class TestAuditoriaV5(unittest.TestCase):
-    """Suite integral de auditoría técnica ADS v5.0 (T-01..T-06 y T-14)."""
+    """Suite integral de auditoría técnica ADS v5.1 (23 métodos)."""
 
     def setUp(self) -> None:
         self.tmp_uploads = Path(tempfile.mkdtemp(prefix="obras_auditoria_v5_"))
@@ -159,7 +164,7 @@ class TestAuditoriaV5(unittest.TestCase):
 
             (self.tmp_uploads / "contratos").mkdir(parents=True, exist_ok=True)
             ruta_c = f"contratos/contrato_{obra.id_obra}.pdf"
-            (self.tmp_uploads / ruta_c).write_bytes(b"%PDF-1.4 CONTRATO AUD")
+            (self.tmp_uploads / ruta_c).write_bytes(pdf_prueba('%PDF-1.4 CONTRATO AUD'))
 
             contrato = Contratos(
                 id_obra=obra.id_obra,
@@ -661,7 +666,7 @@ class TestAuditoriaV5(unittest.TestCase):
 
     def _adjuntar_fotos_reporte(self, id_reporte: int, cantidad: int = 5) -> None:
         archivos = [
-            ("archivos", (f"rep_foto_{i}.jpg", f"\xff\xd8\xff\xe0FOTO{i}".encode("latin1"), "image/jpeg"))
+            ("archivos", (f"rep_foto_{i}.jpg", imagen_prueba(), "image/jpeg"))
             for i in range(1, cantidad + 1)
         ]
         r = self.client.post(
@@ -674,7 +679,7 @@ class TestAuditoriaV5(unittest.TestCase):
 
     def _adjuntar_fotos_nota(self, id_nota: int, usuario: Usuarios, cantidad: int = 5) -> None:
         archivos = [
-            ("archivos", (f"nota_foto_{i}.jpg", f"\xff\xd8\xff\xe0NOTA{i}".encode("latin1"), "image/jpeg"))
+            ("archivos", (f"nota_foto_{i}.jpg", imagen_prueba(), "image/jpeg"))
             for i in range(1, cantidad + 1)
         ]
         r = self.client.post(
@@ -887,8 +892,8 @@ class TestAuditoriaV5(unittest.TestCase):
                 "monto_factura": str(monto_neto),
             },
             files={
-                "archivo_pdf": ("cfdi.pdf", b"%PDF-1.4 CFDI", "application/pdf"),
-                "archivo_xml": ("cfdi.xml", b"<cfdi:Comprobante/>", "application/xml"),
+                "archivo_pdf": ("cfdi.pdf", pdf_prueba('%PDF-1.4 CFDI'), "application/pdf"),
+                "archivo_xml": ("cfdi.xml", b'<cfdi:Comprobante xmlns:cfdi="http://www.sat.gob.mx/cfd/4"/>', "application/xml"),
             },
             headers=_auth_header(self.superintendente),
         )
@@ -1101,7 +1106,7 @@ class TestAuditoriaV5(unittest.TestCase):
         r_ok = self.client.post(
             "/api/v1/bitacora-expediente/evidencias/upload",
             data={"id_nota": str(id_nota), "descripcion_pie_foto": "Plano aprobado"},
-            files=[("archivos", ("plano.pdf", b"%PDF-1.4 PLANO-T06", "application/pdf"))],
+            files=[("archivos", ("plano.pdf", pdf_prueba('%PDF-1.4 PLANO-T06'), "application/pdf"))],
             headers=_auth_header(self.residente),
         )
         self.assertEqual(r_ok.status_code, 201, r_ok.text)
@@ -1120,7 +1125,7 @@ class TestAuditoriaV5(unittest.TestCase):
         ev_doc = next(d for d in docs if d["categoria"] == "EVIDENCIA")
         r_dl = self.client.get(ev_doc["download_url"], headers=_auth_header(self.directivo))
         self.assertEqual(r_dl.status_code, 200)
-        self.assertEqual(r_dl.content, b"%PDF-1.4 PLANO-T06")
+        self.assertEqual(r_dl.content, pdf_prueba('%PDF-1.4 PLANO-T06'))
 
     def test_16_residente_contratos_polizas_anticipos_y_aislamiento_obra(self) -> None:
         hoy = date.today()
@@ -1313,7 +1318,7 @@ class TestAuditoriaV5(unittest.TestCase):
         r_forb = self.client.post(
             f"/api/v1/obras-contratos/obras/{obra.id_obra}/documentos-previos/upload",
             data={"id_tipo_doc": str(tipo_presup["id_tipo_doc"])},
-            files={"archivo": ("oficio.pdf", b"%PDF-1.4 AJENO", "application/pdf")},
+            files={"archivo": ("oficio.pdf", pdf_prueba('%PDF-1.4 AJENO'), "application/pdf")},
             headers=_auth_header(res_ajeno),
         )
         self.assertEqual(r_forb.status_code, 403, r_forb.text)
@@ -1322,7 +1327,7 @@ class TestAuditoriaV5(unittest.TestCase):
         r_up_adm = self.client.post(
             f"/api/v1/obras-contratos/obras/{obra.id_obra}/documentos-previos/upload",
             data={"id_tipo_doc": str(tipo_presup["id_tipo_doc"]), "observaciones": "Oficio 2026"},
-            files={"archivo": ("autorizacion_presupuestal.pdf", b"%PDF-1.4 OFICIO-PRESUP", "application/pdf")},
+            files={"archivo": ("autorizacion_presupuestal.pdf", pdf_prueba('%PDF-1.4 OFICIO-PRESUP'), "application/pdf")},
             headers=_auth_header(self.admin),
         )
         self.assertEqual(r_up_adm.status_code, 201, r_up_adm.text)
@@ -1332,7 +1337,7 @@ class TestAuditoriaV5(unittest.TestCase):
         r_up_res = self.client.post(
             f"/api/v1/obras-contratos/obras/{obra.id_obra}/documentos-previos/upload",
             data={"id_tipo_doc": str(tipo_inmueble["id_tipo_doc"]), "observaciones": "Acta firmada"},
-            files={"archivo": ("entrega_inmueble.pdf", b"%PDF-1.4 ACTA-INMUEBLE", "application/pdf")},
+            files={"archivo": ("entrega_inmueble.pdf", pdf_prueba('%PDF-1.4 ACTA-INMUEBLE'), "application/pdf")},
             headers=_auth_header(self.residente),
         )
         self.assertEqual(r_up_res.status_code, 201, r_up_res.text)
@@ -1362,7 +1367,7 @@ class TestAuditoriaV5(unittest.TestCase):
         doc_dl = next(d for d in docs_prev if d["id_documento"] == doc_adm["id_doc_previo"])
         r_dl = self.client.get(doc_dl["download_url"], headers=_auth_header(self.directivo))
         self.assertEqual(r_dl.status_code, 200)
-        self.assertEqual(r_dl.content, b"%PDF-1.4 OFICIO-PRESUP")
+        self.assertEqual(r_dl.content, pdf_prueba('%PDF-1.4 OFICIO-PRESUP'))
 
         # 6. Baja lógica (DELETE) y exclusión de listados/descargas; bloqueada si obra FINIQUITADA
         r_del = self.client.delete(

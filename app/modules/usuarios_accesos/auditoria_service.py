@@ -40,8 +40,13 @@ class AuditoriaService:
         descripcion: str,
         id_obra: Optional[int] = None,
         ip_origen: str = "127.0.0.1",
+        confirmar: bool = True,
     ) -> AuditoriaLogs:
-        """Registra un evento de auditoría resolviendo o creando su catálogo en Tipo_Accion."""
+        """Registra un evento y su catálogo en una misma transacción.
+
+        Con confirmar=False solo hace flush: el servicio que modifica el negocio
+        debe confirmar o revertir conjuntamente el registro y la auditoría.
+        """
         accion = session.exec(
             select(TipoAccion).where(TipoAccion.accion_ejecutada == accion_ejecutada)
         ).first()
@@ -53,8 +58,7 @@ class AuditoriaService:
                 activo=True,
             )
             session.add(accion)
-            session.commit()
-            session.refresh(accion)
+            session.flush()
 
         ahora = datetime.now(timezone.utc)
         nuevo_log = AuditoriaLogs(
@@ -66,8 +70,11 @@ class AuditoriaService:
             fecha_cierre=ahora,
         )
         session.add(nuevo_log)
-        session.commit()
-        session.refresh(nuevo_log)
+        if confirmar:
+            session.commit()
+            session.refresh(nuevo_log)
+        else:
+            session.flush()
         return nuevo_log
 
     @staticmethod

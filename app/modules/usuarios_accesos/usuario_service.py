@@ -311,7 +311,7 @@ class UsuarioService:
                     ObrasAsignaciones.id_usuario == id_usuario,
                     or_(
                         col(ObrasAsignaciones.fecha_fin_asignacion).is_(None),
-                        col(ObrasAsignaciones.fecha_fin_asignacion) >= hoy,
+                        col(ObrasAsignaciones.fecha_fin_asignacion) > hoy,
                     ),
                 )
             ).all()

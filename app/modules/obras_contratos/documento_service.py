@@ -462,35 +462,41 @@ class DocumentosObraService:
         ip_origen: str,
     ) -> models.ObraDocumentoPrevioPublic:
         """Registra un documento previo al inicio de obra y genera evento de auditoría."""
-        ObraContratoService.obtener_obra(session, id_obra)
-        tipo = DocumentosObraService.validar_tipo_documento_previo(session, id_tipo_doc)
+        try:
+            ObraContratoService.obtener_obra(session, id_obra)
+            tipo = DocumentosObraService.validar_tipo_documento_previo(session, id_tipo_doc)
 
-        obs_limpia = observaciones.strip() if observaciones and observaciones.strip() else None
-        nuevo = ObraDocumentosPrevios(
-            id_obra=id_obra,
-            id_tipo_doc=tipo.id_tipo_doc,
-            id_usuario_carga=usuario.id_usuario,
-            nombre_original=nombre_original,
-            ruta_archivo=ruta_archivo,
-            observaciones=obs_limpia,
-            activo=True,
-        )
-        session.add(nuevo)
-        session.commit()
-        session.refresh(nuevo)
+            obs_limpia = observaciones.strip() if observaciones and observaciones.strip() else None
+            nuevo = ObraDocumentosPrevios(
+                id_obra=id_obra,
+                id_tipo_doc=tipo.id_tipo_doc,
+                id_usuario_carga=usuario.id_usuario,
+                nombre_original=nombre_original,
+                ruta_archivo=ruta_archivo,
+                observaciones=obs_limpia,
+                activo=True,
+            )
+            session.add(nuevo)
+            session.flush()
 
-        AuditoriaService.registrar_evento(
-            session=session,
-            id_usuario=usuario.id_usuario,
-            id_obra=id_obra,
-            tipo_accion="CARGA_DOCUMENTO",
-            accion_ejecutada=f"ALTA_DOC_PREVIO_{nuevo.id_doc_previo}",
-            descripcion=(
-                f"Carga de documento previo '{tipo.clave}' ({nombre_original}) en obra ID {id_obra}"
-            ),
-            ip_origen=ip_origen,
-        )
-        return DocumentosObraService._enriquecer_doc_previo(session, nuevo)
+            AuditoriaService.registrar_evento(
+                session=session,
+                id_usuario=usuario.id_usuario,
+                id_obra=id_obra,
+                tipo_accion="CARGA_DOCUMENTO",
+                accion_ejecutada=f"ALTA_DOC_PREVIO_{nuevo.id_doc_previo}",
+                descripcion=(
+                    f"Carga de documento previo '{tipo.clave}' ({nombre_original}) en obra ID {id_obra}"
+                ),
+                ip_origen=ip_origen,
+                confirmar=False,
+            )
+            respuesta = DocumentosObraService._enriquecer_doc_previo(session, nuevo)
+            session.commit()
+            return respuesta
+        except Exception:
+            session.rollback()
+            raise
 
     @staticmethod
     def desactivar_documento_previo(
@@ -501,46 +507,53 @@ class DocumentosObraService:
         ip_origen: str,
     ) -> dict:
         """Aplica baja lógica a un documento previo siempre que la obra no esté FINIQUITADA."""
-        obra = ObraContratoService.obtener_obra(session, id_obra)
-        est_obra = session.get(CatEstatus, obra.id_estatus)
-        if est_obra and est_obra.clave == "FINIQUITADA":
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="No se pueden dar de baja documentos previos cuando la obra se encuentra FINIQUITADA.",
-            )
+        try:
+            obra = ObraContratoService.obtener_obra(session, id_obra)
+            est_obra = session.get(CatEstatus, obra.id_estatus)
+            if est_obra and est_obra.clave == "FINIQUITADA":
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="No se pueden dar de baja documentos previos cuando la obra se encuentra FINIQUITADA.",
+                )
 
-        doc = session.get(ObraDocumentosPrevios, id_doc_previo)
-        if not doc or doc.id_obra != id_obra:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Documento previo no encontrado para la obra especificada.",
-            )
-        if not doc.activo:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="El documento previo ya se encuentra dado de baja.",
-            )
+            doc = session.get(ObraDocumentosPrevios, id_doc_previo)
+            if not doc or doc.id_obra != id_obra:
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail="Documento previo no encontrado para la obra especificada.",
+                )
+            if not doc.activo:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="El documento previo ya se encuentra dado de baja.",
+                )
 
-        doc.activo = False
-        session.add(doc)
-        session.commit()
+            doc.activo = False
+            session.add(doc)
+            session.flush()
 
-        AuditoriaService.registrar_evento(
-            session=session,
-            id_usuario=usuario.id_usuario,
-            id_obra=id_obra,
-            tipo_accion="ELIMINACION_LOGICA",
-            accion_ejecutada=f"BAJA_DOC_PREVIO_{doc.id_doc_previo}",
-            descripcion=(
-                f"Baja lógica de documento previo ID {doc.id_doc_previo} ({doc.nombre_original}) en obra ID {id_obra}"
-            ),
-            ip_origen=ip_origen,
-        )
-        return {
-            "detalle": f"Documento previo ID {id_doc_previo} dado de baja correctamente.",
-            "id_doc_previo": id_doc_previo,
-            "activo": False,
-        }
+            AuditoriaService.registrar_evento(
+                session=session,
+                id_usuario=usuario.id_usuario,
+                id_obra=id_obra,
+                tipo_accion="ELIMINACION_LOGICA",
+                accion_ejecutada=f"BAJA_DOC_PREVIO_{doc.id_doc_previo}",
+                descripcion=(
+                    f"Baja lógica de documento previo ID {doc.id_doc_previo} ({doc.nombre_original}) en obra ID {id_obra}"
+                ),
+                ip_origen=ip_origen,
+                confirmar=False,
+            )
+            session.commit()
+
+            return {
+                "detalle": f"Documento previo ID {id_doc_previo} dado de baja correctamente.",
+                "id_doc_previo": id_doc_previo,
+                "activo": False,
+            }
+        except Exception:
+            session.rollback()
+            raise
 
     @staticmethod
     def resolver_y_auditar_descarga(

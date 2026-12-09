@@ -1,0 +1,40 @@
+EVIDENCIA DE VALIDACIÓN DE OBRAS Y CORE
+Fecha local: 9 de diciembre de 2026
+Referencia base: b7c8f1d52b58e9d0b9f1e10476dfa4d1b493d1cf
+
+Compilación: python -m compileall -q app tests -> OK
+Suite completa: 49 métodos; 48 aprobados; 1 omitido; 0 fallos; 0 errores.
+Regresiones ejecutadas como módulo: 14 métodos; 14 aprobados.
+Omisión: test_04b, simulador SAT externo al repositorio.
+
+Cobertura de líneas y ramas:
+core: 81.7%
+obras_contratos: 61.1%
+Total combinado: 66%
+
+La ejecución local usa Python 3.14.7, SQLite en memoria, archivos temporales y mocks del SAT.
+No acredita pruebas en PostgreSQL, concurrencia ni una firma SAT real.
+La ejecución remota del workflow se comprueba por separado en GitHub Actions.
+
+Name                                               Stmts   Miss Branch BrPart  Cover   Missing
+----------------------------------------------------------------------------------------------
+app/core/__init__.py                                   0      0      0      0   100%
+app/core/asignaciones.py                              11      0      0      0   100%
+app/core/database.py                                  20      9      2      1    55%   23, 33-34, 42-47
+app/core/dependencies.py                              53      5     14      3    88%   40, 49-50, 59, 74
+app/core/domain_helpers.py                            55     11     22      6    78%   88, 114, 130, 136, 150, 168-177
+app/core/openapi_responses.py                         14      0      2      0   100%
+app/core/sat_client.py                                47      5      6      2    87%   102->106, 104-105, 116-117, 125
+app/core/security.py                                  82     16     24      8    77%   30, 41-45, 85, 92, 119, 134, 168-169, 183, 186-187, 191
+app/core/seed.py                                      92      8     56     15    83%   50->54, 59->58, 113->109, 128->132, 163->168, 174->183, 186->161, 203->202, 212->211, 221->220, 244->243, 261->260, 279->278, 348-350, 357-360, 364
+app/core/storage.py                                  148     20     68     18    81%   73, 75, 93, 105->exit, 107-108, 123->exit, 125-126, 142, 161, 190, 199, 222, 227, 248, 266, 273, 278, 280, 286, 292
+app/modules/obras_contratos/__init__.py                0      0      0      0   100%
+app/modules/obras_contratos/catalogo_service.py      442    283    184     21    31%   93-113, 136-145, 164-167, 189-216, 223-258, 268-403, 442, 448, 455, 482-484, 492, 498-516, 519, 524, 529, 535, 542, 549, 564, 611-755, 767-825, 842, 845, 852, 861-930, 942, 955, 971, 1040, 1088-1090, 1100
+app/modules/obras_contratos/documento_service.py     205     55     88     19    65%   93-102, 128-145, 172-178, 203-207, 257-258, 344, 521, 526, 573-575, 577-581, 583-587, 589-593, 595-597, 600->623, 605-607, 608->623, 612->623, 615, 624
+app/modules/obras_contratos/models.py                161      1      2      1    99%   77
+app/modules/obras_contratos/obra_service.py          209     57     72     25    67%   46-66, 71, 76-83, 95->106, 130-165, 227, 238-243, 253, 256, 284, 289, 295, 301, 307, 315, 359, 368, 372, 388, 409, 413, 421, 457, 460-461, 463, 464->467, 483, 492, 510, 547-550
+app/modules/obras_contratos/reporte_service.py       374     70    102     21    74%   136->159, 149-155, 195, 203, 209, 229-254, 281->294, 329-332, 357-371, 500-528, 646-658, 678-679, 775, 844, 899-915, 930-941, 1010, 1027->1035, 1036, 1047, 1062-1081, 1089->1092, 1092->1096
+app/modules/obras_contratos/router.py                214     43     20      7    76%   65, 80, 94, 111-112, 361-362, 378->380, 397->399, 416->420, 418->420, 434-437, 455->457, 474-477, 495, 516, 535-537, 576-578, 604-607, 649-650, 666->668, 694->696, 747-775, 790-791, 810, 825-826
+app/modules/obras_contratos/service.py                 6      0      0      0   100%
+----------------------------------------------------------------------------------------------
+TOTAL                                               2133    583    662    147    66%

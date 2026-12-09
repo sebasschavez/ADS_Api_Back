@@ -11,6 +11,7 @@ Clases contenidas:
       envío a revisión y delegación de exportación a Excel.
 """
 
+from app.core.asignaciones import filtro_asignacion_vigente
 from datetime import date, datetime, time, timezone
 from decimal import Decimal
 from io import BytesIO
@@ -1121,11 +1122,7 @@ class EstimacionService:
             .where(
                 ObrasAsignaciones.id_obra == est.id_obra,
                 RolUsuario.nombre == "SUPERVISOR",
-                col(ObrasAsignaciones.fecha_inicio_asignacion) <= hoy,
-                or_(
-                    col(ObrasAsignaciones.fecha_fin_asignacion).is_(None),
-                    col(ObrasAsignaciones.fecha_fin_asignacion) >= hoy,
-                ),
+                filtro_asignacion_vigente(hoy),
             )
         ).first()
         id_sup_obra = asig_sup.id_usuario if asig_sup else superintendente.id_usuario

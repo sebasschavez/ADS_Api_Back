@@ -11,6 +11,7 @@ Clases contenidas:
       exportación PDF/XLSX y cierre contractual por finiquito.
 """
 
+from app.core.asignaciones import filtro_asignacion_vigente
 from datetime import date, datetime, timezone
 from decimal import Decimal
 from io import BytesIO
@@ -832,11 +833,7 @@ class DirectivoFiniquitoService:
                     .join(ObrasAsignaciones, col(ObrasAsignaciones.id_obra) == col(Obras.id_obra))
                     .where(
                         ObrasAsignaciones.id_usuario == current_user.id_usuario,
-                        col(ObrasAsignaciones.fecha_inicio_asignacion) <= hoy,
-                        or_(
-                            col(ObrasAsignaciones.fecha_fin_asignacion).is_(None),
-                            col(ObrasAsignaciones.fecha_fin_asignacion) >= hoy,
-                        ),
+                        filtro_asignacion_vigente(hoy),
                     )
                     .distinct()
                     .order_by(col(Obras.id_obra).asc())

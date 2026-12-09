@@ -27,6 +27,12 @@ class ErrorResponse(BaseModel):
     )
 
 
+class ValidationErrorResponse(BaseModel):
+    """Errores 422 de FastAPI: cada elemento describe la ubicación y la causa."""
+
+    detail: list[dict[str, Any]]
+
+
 DESCRIPCIONES_ERROR_DEFAULT: Dict[int, str] = {
     400: "Solicitud inválida o incumplimiento de una regla de negocio.",
     401: "No autenticado: token JWT ausente, inválido, expirado o credenciales incorrectas.",
@@ -62,7 +68,7 @@ def respuestas_error(
             DESCRIPCIONES_ERROR_DEFAULT.get(codigo, f"Error HTTP {codigo}."),
         )
         resultado[codigo] = {
-            "model": ErrorResponse,
+            "model": ValidationErrorResponse if codigo == 422 else ErrorResponse,
             "description": desc,
         }
     return resultado

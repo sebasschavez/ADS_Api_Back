@@ -11,10 +11,11 @@ Clases contenidas:
       `desvincular_usuario_de_obra`, `ejecutar_relevo_operativo` y `listar_asignaciones_por_obra`.
 """
 
+from app.core.asignaciones import asignacion_esta_vigente, filtro_asignacion_vigente
 from datetime import date
 from typing import List
 from fastapi import HTTPException, status
-from sqlmodel import Session, col, or_, select
+from sqlmodel import Session, col, select
 
 from app.core.domain_helpers import obtener_estatus_por_clave
 from app.models_base import (
@@ -49,11 +50,7 @@ class AsignacionObraService:
             session.exec(
                 select(ObrasAsignaciones).where(
                     ObrasAsignaciones.id_obra == id_obra,
-                    col(ObrasAsignaciones.fecha_inicio_asignacion) <= hoy,
-                    or_(
-                        col(ObrasAsignaciones.fecha_fin_asignacion).is_(None),
-                        col(ObrasAsignaciones.fecha_fin_asignacion) >= hoy,
-                    ),
+                    filtro_asignacion_vigente(hoy),
                 )
             ).all()
         )
@@ -91,9 +88,7 @@ class AsignacionObraService:
         hoy = date.today()
         usuario = session.get(Usuarios, asig.id_usuario)
         rol = session.get(RolUsuario, usuario.id_rol_usuario) if usuario else None
-        vigente_por_fecha = (
-            asig.fecha_fin_asignacion is None or asig.fecha_fin_asignacion > hoy
-        )
+        vigente_por_fecha = asignacion_esta_vigente(asig, hoy)
         activa = bool(usuario and usuario.activo and vigente_por_fecha)
         return models.ObraAsignacionPublic(
             id_asignacion=asig.id_asignacion,
@@ -136,11 +131,7 @@ class AsignacionObraService:
             session.exec(
                 select(ObrasAsignaciones).where(
                     ObrasAsignaciones.id_obra == asig_in.id_obra,
-                    col(ObrasAsignaciones.fecha_inicio_asignacion) <= hoy,
-                    or_(
-                        col(ObrasAsignaciones.fecha_fin_asignacion).is_(None),
-                        col(ObrasAsignaciones.fecha_fin_asignacion) >= hoy,
-                    ),
+                    filtro_asignacion_vigente(hoy),
                 )
             ).all()
         )

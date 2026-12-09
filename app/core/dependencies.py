@@ -21,6 +21,7 @@ from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordBearer
 from sqlmodel import Session, select
 from app.core.database import get_session
+from app.core.asignaciones import asignacion_esta_vigente
 from app.core.security import decode_access_token
 from app.models_base import ObrasAsignaciones, Usuarios
 
@@ -129,8 +130,7 @@ def verificar_participacion_en_obra(
     asignacion_vigente = next(
         (
             a for a in asignaciones
-            if a.fecha_inicio_asignacion <= hoy
-            and (a.fecha_fin_asignacion is None or a.fecha_fin_asignacion >= hoy)
+            if asignacion_esta_vigente(a, hoy)
         ),
         None
     )

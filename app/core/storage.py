@@ -7,18 +7,24 @@ Contexto del módulo:
 
 Acciones principales:
     - `guardar_archivo_local` y `guardar_lote_archivos_local`: Validación y escritura segura.
-    - `resolver_ruta_archivo_segura`: Verificación de pertenencia al directorio `UPLOADS_DIR`.
+    - `resolver_archivo_local`: Verificación de pertenencia al directorio `UPLOADS_DIR`.
     - `eliminar_archivo_silencioso`: Limpieza compensatoria ante fallos transaccionales.
 """
 
 import os
 import re
 import uuid
+from io import BytesIO
+from zipfile import BadZipFile, ZipFile
+from xml.etree import ElementTree
 from pathlib import Path
 from typing import Iterable, List, Set, Tuple
 from dotenv import load_dotenv
 from fastapi import HTTPException, UploadFile, status
 from app.core.security import EXTENSIONES_PROHIBIDAS
+from PIL import Image, UnidentifiedImageError
+from pypdf import PdfReader
+from pypdf.errors import PdfReadError
 
 load_dotenv()
 
@@ -59,6 +65,7 @@ def _sanitizar_subcarpeta(subcarpeta: str) -> Path:
 
 
 def _normalizar_extensiones(extensiones: Iterable[str]) -> Set[str]:
+    """Canoniza extensiones para comparar nombres sin distinguir caso."""
     resultado: Set[str] = set()
     for ext in extensiones:
         limpia = ext.strip().lower()
@@ -68,6 +75,45 @@ def _normalizar_extensiones(extensiones: Iterable[str]) -> Set[str]:
             limpia = f".{limpia}"
         resultado.add(limpia)
     return resultado
+
+
+def validar_contenido_archivo(contenido: bytes, extension: str) -> None:
+    """Comprueba el formato real antes de escribir; rechaza contenido inválido con 400.
+
+    PDF: legible, sin cifrado y con páginas. JPG/PNG: imagen verificable del tipo
+    indicado. XML: estructura válida sin DTD ni entidades. XLSX: ZIP con las
+    entradas mínimas de un libro. Esta comprobación no es un escaneo antivirus.
+    """
+    try:
+        if extension == ".pdf":
+            if not contenido.startswith(b"%PDF-"):
+                raise ValueError("Cabecera PDF inválida")
+            documento = PdfReader(BytesIO(contenido), strict=True)
+            if documento.is_encrypted or not documento.pages:
+                raise ValueError("PDF cifrado o sin páginas")
+        elif extension in {".jpg", ".jpeg", ".png"}:
+            with Image.open(BytesIO(contenido)) as imagen:
+                esperado = "PNG" if extension == ".png" else "JPEG"
+                if imagen.format != esperado:
+                    raise ValueError("La extensión no coincide con el formato")
+                imagen.verify()
+        elif extension == ".xml":
+            normalizado = contenido.replace(b"\x00", b"").upper()
+            if b"<!DOCTYPE" in normalizado or b"<!ENTITY" in normalizado:
+                raise ValueError("No se admiten DTD ni entidades XML")
+            ElementTree.fromstring(contenido)
+        elif extension == ".xlsx":
+            with ZipFile(BytesIO(contenido)) as libro:
+                if not {"[Content_Types].xml", "xl/workbook.xml"}.issubset(libro.namelist()):
+                    raise ValueError("El contenedor no es un libro XLSX")
+    except (
+        ValueError, OSError, EOFError, PdfReadError, BadZipFile,
+        ElementTree.ParseError, UnidentifiedImageError, Image.DecompressionBombError,
+    ) as exc:
+        raise HTTPException(
+            status_code=400,
+            detail=f"El contenido del archivo no es válido para el formato {extension}.",
+        ) from exc
 
 
 def eliminar_archivo_silencioso(ruta_relativa: str) -> None:
@@ -136,6 +182,8 @@ def guardar_archivo_local(
             detail=f"El archivo '{nombre_original}' excede el límite permitido de {max_mb} MB.",
         )
 
+    validar_contenido_archivo(contenido, ext)
+
     base_dir = obtener_uploads_dir()
     destino_dir = (base_dir / subpath).resolve()
     if destino_dir != base_dir and base_dir not in destino_dir.parents:
@@ -167,7 +215,7 @@ def guardar_lote_archivos_locales(
     max_mb_lote: int = MAX_MB_POR_LOTE,
 ) -> List[Tuple[str, str]]:
     """
-    Valida y guarda un lote de archivos (hasta 6 archivos por solicitud, máximo 60 MB en conjunto).
+    Valida y guarda un lote de archivos (hasta 6 archivos por solicitud, máximo 150 MB en conjunto).
     Si algún archivo del lote falla, elimina los archivos ya escritos de esa solicitud.
     """
     if not files:

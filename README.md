@@ -1,6 +1,6 @@
 # Obras_API (`ADS_Api_Back`)
 
-Backend REST del **Sistema Administrador de Obras Públicas** construido con **FastAPI + SQLModel + PostgreSQL** (esquema normalizado en 3NF estricta de 34 tablas) y microservicio simulador de firma electrónica SAT (`sat_mock_api`).
+Backend REST del **Sistema Administrador de Obras Públicas** construido con **FastAPI + SQLModel + PostgreSQL** (esquema de 36 tablas) y microservicio simulador de firma electrónica SAT (`sat_mock_api`).
 
 ---
 
@@ -113,3 +113,30 @@ psql "postgresql://postgres:<PASSWORD>@localhost:5432/obras" -f backups/obras_ba
    - El evento `lifespan` ejecuta `init_db()` de manera idempotente sin alterar datos existentes.
    - Los estados persistentes (obras, estimaciones, firmas electrónicas y logs de auditoría) permanecen íntegros en PostgreSQL y los archivos físicos en `UPLOADS_DIR`.
 4. Comprueba disponibilidad en `GET http://<IP_LOCAL>:8000/` (`{"estatus": "activo", ...}`).
+
+## 6. Pruebas de obras y core
+
+Desde la raíz del repositorio, utiliza un entorno virtual y dependencias de desarrollo:
+
+```bash
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements-dev.txt
+export DATABASE_URL=sqlite://
+export SECRET_KEY=clave-local-exclusiva-de-pruebas-minimo-32-caracteres
+python -m compileall -q app tests
+python -m coverage run --branch --source=app/core,app/modules/obras_contratos -m unittest discover -s tests -p 'test*.py' -v
+python -m coverage report -m
+```
+
+En PowerShell, activa `.\.venv\Scripts\Activate.ps1` y define las variables mediante
+`$env:DATABASE_URL = "sqlite://"` y `$env:SECRET_KEY = "clave-local-exclusiva-de-pruebas-minimo-32-caracteres"`.
+
+Las pruebas de integración sustituyen la sesión por SQLite en memoria y usan archivos
+temporales. Las llamadas de firma se simulan. `test_04b` se omite cuando el servicio SAT
+no está dentro del backend; esa omisión no demuestra conectividad real con el proveedor.
+La validación en PostgreSQL y las pruebas concurrentes son verificaciones adicionales.
+
+Consulta [la revisión y matriz de regresiones](docs/revision_obras_core.md) para conocer
+los cambios, la política de vigencia, validación de archivos y las limitaciones pendientes.
+El workflow `backend-tests.yml` ejecuta compilación y pruebas en cada pull request.
