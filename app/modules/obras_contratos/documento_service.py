@@ -47,6 +47,10 @@ class DocumentosObraService:
 
     @staticmethod
     def _build_download_url(id_obra: int, categoria: str, id_documento: int) -> str:
+        """Construye el enlace relativo al endpoint autenticado de descarga de la obra.
+
+        Identifica el recurso por categoría e ID; no expone una ruta física del servidor.
+        """
         return (
             f"/api/v1/obras-contratos/obras/{id_obra}/documentos/descargar"
             f"?categoria={categoria}&id_documento={id_documento}"
@@ -351,6 +355,11 @@ class DocumentosObraService:
     def _enriquecer_doc_previo(
         session: Session, doc: ObraDocumentosPrevios
     ) -> models.ObraDocumentoPrevioPublic:
+        """Prepara la respuesta del documento con tipo, bloque, autor y enlace de descarga.
+
+        Conserva valores descriptivos de respaldo si falta un catálogo o usuario.
+        Solo consulta datos; no guarda el archivo ni confirma la sesión.
+        """
         tipo = session.get(CatTipoDocumentoPrevio, doc.id_tipo_doc)
         usr = session.get(Usuarios, doc.id_usuario_carga)
         return models.ObraDocumentoPrevioPublic(

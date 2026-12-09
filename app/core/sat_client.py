@@ -64,10 +64,16 @@ class SatHttpClient:
         base_url: Optional[str] = None,
         timeout: float = 10.0,
     ) -> None:
+        """Configura el destino HTTP y el tiempo máximo de espera del proveedor.
+
+        Si base_url se omite, cada solicitud consulta SAT_API_URL en el entorno.
+        Crear el cliente no realiza ninguna llamada de red.
+        """
         self._base_url = base_url.rstrip("/") if base_url else None
         self._timeout = timeout
 
     def _resolver_url(self) -> str:
+        """Une la URL base configurada con el endpoint de sellado /api/sat/firmar."""
         base = self._base_url if self._base_url is not None else _obtener_sat_api_url()
         return f"{base}/api/sat/firmar"
 

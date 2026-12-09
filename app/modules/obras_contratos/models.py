@@ -25,6 +25,7 @@ from pydantic import field_validator
 # 1. EMPRESA CONTRATISTA (Tabla: Contratistas en 3NF)
 # =====================================================================
 class ContratistaCreate(SQLModel):
+    """Datos de entrada para registrar una empresa contratista y sus referencias fiscales."""
     rfc: str = Field(min_length=12, max_length=13)
     razon_social: str = Field(max_length=255)
     registro_iva: Optional[str] = Field(default=None, max_length=100)
@@ -33,6 +34,7 @@ class ContratistaCreate(SQLModel):
 
 
 class ContratistaUpdate(SQLModel):
+    """Campos opcionales para modificar los datos y la vigencia de una empresa."""
     razon_social: Optional[str] = Field(default=None, max_length=255)
     registro_iva: Optional[str] = Field(default=None, max_length=100)
     registro_cmic: Optional[str] = Field(default=None, max_length=100)
@@ -41,6 +43,7 @@ class ContratistaUpdate(SQLModel):
 
 
 class ContratistaPublic(SQLModel):
+    """Representación pública del contratista con su identificador y estado activo."""
     id_contratista: int
     rfc: str
     razon_social: str
@@ -54,6 +57,7 @@ class ContratistaPublic(SQLModel):
 # 2. OBRA PÚBLICA (RF-ADM-04)
 # =====================================================================
 class ObraCreate(SQLModel):
+    """Datos requeridos para dar de alta una obra: nombre, presupuesto y plazo contractual."""
     nombre_obra: str = Field(max_length=255)
     lugar_obra: Optional[str] = Field(default=None, max_length=255)
     presupuesto_total: Decimal = Field(gt=0)
@@ -62,6 +66,7 @@ class ObraCreate(SQLModel):
 
 
 class ObraUpdate(SQLModel):
+    """Actualización parcial de obra; omitir conserva el valor y null no vacía campos obligatorios."""
     nombre_obra: Optional[str] = Field(default=None, max_length=255)
     lugar_obra: Optional[str] = Field(default=None, max_length=255)
     presupuesto_total: Optional[Decimal] = Field(default=None, gt=0)
@@ -78,6 +83,7 @@ class ObraUpdate(SQLModel):
 
 
 class ObraPublic(SQLModel):
+    """Respuesta de obra con presupuesto, fechas y referencia a su estado operativo."""
     id_obra: int
     id_estatus: int
     clave_estatus: Optional[str] = None
@@ -92,6 +98,7 @@ class ObraPublic(SQLModel):
 # 3. CONTRATO LEGAL, ANTICIPOS POR EJERCICIO Y PÓLIZAS DE FIANZA (RF-ADM-04)
 # =====================================================================
 class ContratoCreate(SQLModel):
+    """Entrada para vincular una obra y contratista con su contrato, montos y documento."""
     id_obra: int
     id_contratista: int
     numero_contrato: str = Field(max_length=100)
@@ -104,6 +111,7 @@ class ContratoCreate(SQLModel):
 
 
 class ContratoUpdate(SQLModel):
+    """Cambios parciales del contrato sujetos a las validaciones de línea base del servicio."""
     id_contratista: Optional[int] = None
     numero_contrato: Optional[str] = Field(default=None, max_length=100)
     fecha_contrato: Optional[date] = None
@@ -115,6 +123,7 @@ class ContratoUpdate(SQLModel):
 
 
 class ContratoPublic(SQLModel):
+    """Respuesta contractual con importes, fechas y referencia al archivo del contrato."""
     id_contrato: int
     id_obra: int
     id_contratista: int
@@ -145,6 +154,7 @@ class ContratoAnticipoCreate(SQLModel):
 
 
 class ContratoAnticipoPublic(SQLModel):
+    """Anticipo de un ejercicio fiscal y su porcentaje de amortización predeterminado."""
     id_anticipo: int
     id_contrato: int
     ejercicio_fiscal: int
@@ -155,6 +165,7 @@ class ContratoAnticipoPublic(SQLModel):
 
 
 class PolizaCreate(SQLModel):
+    """Datos de registro de una garantía contractual, con tipo, vigencia y archivo PDF."""
     id_contrato: int
     id_tipo_poliza: int
     numero_poliza: str = Field(max_length=100)
@@ -164,12 +175,14 @@ class PolizaCreate(SQLModel):
 
 
 class PolizaUpdate(SQLModel):
+    """Campos editables del documento y las fechas al renovar una póliza."""
     fecha_emision: Optional[date] = None
     fecha_vencimiento: Optional[date] = None
     archivo_poliza: Optional[str] = Field(default=None, max_length=255)
 
 
 class PolizaPublic(SQLModel):
+    """Respuesta pública de una póliza asociada a un contrato y tipo de garantía."""
     id_poliza: int
     id_contrato: int
     id_tipo_poliza: int
@@ -183,6 +196,7 @@ class PolizaPublic(SQLModel):
 # 4. CATÁLOGO MAESTRO GENERAL Y CONCEPTOS POR OBRA (RF-SUPT-01, RF-RES-04)
 # =====================================================================
 class ConceptoMaestroCreate(SQLModel):
+    """Entrada para definir un concepto reutilizable en el catálogo institucional."""
     id_unidad: int
     partida: str = Field(default="GENERAL", max_length=120)
     subpartida: str = Field(default="GENERAL", max_length=120)
@@ -192,6 +206,7 @@ class ConceptoMaestroCreate(SQLModel):
 
 
 class ConceptoMaestroPublic(SQLModel):
+    """Concepto maestro con etiquetas legibles de partida, subpartida y unidad."""
     id_concepto_maestro: int
     id_subpartida: int
     partida: str
@@ -205,6 +220,7 @@ class ConceptoMaestroPublic(SQLModel):
 
 
 class ConceptoCatalogoCreate(SQLModel):
+    """Concepto ordinario por obra, nuevo o tomado del maestro, con volumen y precio pactados."""
     id_obra: Optional[int] = None
     id_concepto_maestro: Optional[int] = None
     id_unidad: Optional[int] = None
@@ -219,6 +235,7 @@ class ConceptoCatalogoCreate(SQLModel):
 
 
 class ConceptoCatalogoUpdate(SQLModel):
+    """Cambios parciales del concepto por obra antes del congelamiento de su línea base."""
     id_unidad: Optional[int] = None
     partida: Optional[str] = Field(default=None, max_length=120)
     subpartida: Optional[str] = Field(default=None, max_length=120)
@@ -248,6 +265,7 @@ class ConceptoExtraordinarioInyeccion(SQLModel):
 
 
 class ConceptoCatalogoPublic(SQLModel):
+    """Vista del concepto de obra con información del maestro, presupuesto y autorización APU."""
     id_obra_concepto: int
     id_concepto_maestro: int
     id_obra: int
@@ -270,6 +288,7 @@ class ConceptoCatalogoPublic(SQLModel):
 
 
 class ImportacionExcelObraPublic(SQLModel):
+    """Resultado de una importación con conteos de conceptos nuevos, reutilizados y vinculados."""
     reutilizados_maestro: int
     nuevos_en_maestro: int
     vinculados_a_obra: int
@@ -277,12 +296,14 @@ class ImportacionExcelObraPublic(SQLModel):
 
 
 class SubtotalSubpartidaPublic(SQLModel):
+    """Importe agregado de una subpartida para presentar el presupuesto de la obra."""
     subpartida: str
     cantidad_conceptos: int
     importe_subtotal: Decimal
 
 
 class SubtotalPartidaPublic(SQLModel):
+    """Agrupación presupuestal por partida con sus subpartidas y subtotal."""
     partida: str
     cantidad_conceptos: int
     importe_subtotal: Decimal
@@ -290,6 +311,7 @@ class SubtotalPartidaPublic(SQLModel):
 
 
 class ResumenPresupuestoObraPublic(SQLModel):
+    """Resumen del catálogo de obra organizado por partidas y total presupuestado."""
     id_obra: int
     nombre_obra: str
     total_conceptos: int
@@ -303,6 +325,7 @@ class ResumenPresupuestoObraPublic(SQLModel):
 # 5. TABLERO DIRECTIVO, CORTES DE AVANCE, REPORTES Y FINIQUITO
 # =====================================================================
 class AvanceFisicoPublic(SQLModel):
+    """Corte registrado de avance físico y financiero real de una obra."""
     id_avance: int
     id_obra: int
     id_reporte: Optional[int] = None
@@ -312,6 +335,7 @@ class AvanceFisicoPublic(SQLModel):
 
 
 class DashboardObraItem(SQLModel):
+    """Indicadores por obra para distinguir avances programados, reales, autorizados y pagados."""
     id_obra: int
     nombre_obra: str
     estado_general: str
@@ -329,6 +353,7 @@ class DashboardObraItem(SQLModel):
 
 
 class ActividadCriticaItem(SQLModel):
+    """Datos de seguimiento de un concepto frente a sus volúmenes y fechas programadas."""
     id_obra_concepto: int
     clave_concepto: str
     descripcion: str
@@ -342,6 +367,7 @@ class ActividadCriticaItem(SQLModel):
 
 
 class AlertaInternaPublic(SQLModel):
+    """Notificación operativa calculada para el usuario, con severidad y referencia de origen."""
     tipo: str
     severidad: Literal["AMARILLA", "ROJA"]
     id_obra: int
@@ -363,6 +389,7 @@ CategoriaDocumento = Literal[
 
 
 class DocumentoObraPublic(SQLModel):
+    """Elemento del expediente consolidado, identificado por categoría y enlace de descarga."""
     id_documento: int
     categoria: CategoriaDocumento
     nombre_archivo: str
@@ -373,6 +400,7 @@ class DocumentoObraPublic(SQLModel):
 
 
 class TipoDocumentoPrevioPublic(SQLModel):
+    """Tipo de documento del checklist previo, con bloque y carácter recomendado."""
     id_tipo_doc: int
     clave: str
     nombre: str
@@ -382,6 +410,7 @@ class TipoDocumentoPrevioPublic(SQLModel):
 
 
 class ObraDocumentoPrevioPublic(SQLModel):
+    """Documento previo enriquecido con su clasificación, autor y enlace de descarga."""
     id_doc_previo: int
     id_obra: int
     id_tipo_doc: int
@@ -399,6 +428,7 @@ class ObraDocumentoPrevioPublic(SQLModel):
 
 
 class ChecklistTipoDocumentoPrevioItem(SQLModel):
+    """Estado de carga de un tipo documental dentro del checklist informativo de una obra."""
     id_tipo_doc: int
     clave: str
     nombre: str
@@ -409,6 +439,7 @@ class ChecklistTipoDocumentoPrevioItem(SQLModel):
 
 
 class ChecklistDocumentosPreviosResumen(SQLModel):
+    """Totales, porcentaje de completitud y faltantes del repositorio previo."""
     total_recomendados: int
     recomendados_cargados: int
     recomendados_faltantes: int
@@ -418,12 +449,14 @@ class ChecklistDocumentosPreviosResumen(SQLModel):
 
 
 class ObraDocumentosPreviosRespuesta(SQLModel):
+    """Respuesta que reúne el checklist informativo y los documentos previos de una obra."""
     id_obra: int
     resumen_checklist: ChecklistDocumentosPreviosResumen
     documentos: List[ObraDocumentoPrevioPublic] = Field(default_factory=list)
 
 
 class ReporteGerencialFinanciero(SQLModel):
+    """Resumen financiero de obra con presupuesto, amortización, autorización, pagos y saldos."""
     id_obra: int
     nombre_obra: str
     numero_contrato: Optional[str] = None
@@ -440,12 +473,14 @@ class ReporteGerencialFinanciero(SQLModel):
 
 
 class FiniquitoSolicitud(SQLModel):
+    """Confirmación de identidad y observaciones para solicitar el finiquito firmado del Residente."""
     correo_confirmacion: str
     password_confirmacion: str = Field(min_length=1)
     observaciones_finiquito: Optional[str] = None
 
 
 class ActaFiniquitoResumen(SQLModel):
+    """Resultado del finiquito: estados finales, desglose de montos y sello del Residente."""
     id_obra: int
     nombre_obra: str
     numero_contrato: str

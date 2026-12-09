@@ -110,6 +110,10 @@ class ObraContratoService:
 
     @staticmethod
     def _enriquecer_obra_public(session: Session, obra: Obras) -> models.ObraPublic:
+        """Convierte la obra persistida en una respuesta con la clave legible de estatus.
+
+        Consulta el catálogo por id_estatus; no modifica ni confirma datos.
+        """
         est = session.get(CatEstatus, obra.id_estatus)
         return models.ObraPublic(
             id_obra=obra.id_obra,

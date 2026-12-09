@@ -13,6 +13,13 @@ Los helpers nuevos documentan sus reglas, resultados y efectos. La documentació
 del JWT distingue expiración absoluta de renovación condicionada; el temporizador
 de inactividad del navegador es otro control.
 
+La revisión de comentarios también completa las descripciones de los auxiliares
+de catálogo, almacenamiento, firma y reportes, así como de cada esquema de entrada
+y salida. Los 18 archivos Python de obras y core, sus 47 clases y sus 133 funciones
+o métodos cuentan con docstrings que explican su propósito. Esta cifra incluye las
+descripciones que ya existían y las añadidas o corregidas durante la revisión.
+Se verificó por AST que la ampliación final de comentarios no cambia la lógica.
+
 ## Fallos corregidos y pruebas
 
 | Hallazgo | Comportamiento corregido | Evidencia en `test_revision_obras_core.py` |

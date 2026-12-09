@@ -257,6 +257,12 @@ class DirectivoFiniquitoService:
     def _construir_datos_reporte_financiero(
         session: Session, id_obra: int
     ) -> Tuple[models.ReporteGerencialFinanciero, Dict[str, Any], List[Dict[str, Any]]]:
+        """Consolida las fuentes del reporte financiero de una obra sin exportar archivos.
+
+        Reúne contrato, contratista, estimaciones, revisiones y pagos. Devuelve una
+        tupla de resumen público, métricas de avance y renglones de desglose que
+        comparten las salidas JSON, Excel y PDF. No registra la descarga ni hace commit.
+        """
         obra = ObraContratoService.obtener_obra(session, id_obra)
         contrato = session.exec(select(Contratos).where(Contratos.id_obra == id_obra)).first()
         contratista = session.get(Contratistas, contrato.id_contratista) if contrato else None
@@ -376,6 +382,11 @@ class DirectivoFiniquitoService:
         metricas: Dict[str, Any],
         desglose: List[Dict[str, Any]],
     ) -> BytesIO:
+        """Genera en memoria un libro Excel con resumen, métricas y desglose financiero.
+
+        Devuelve un BytesIO listo para descarga; no consulta la base de datos ni guarda
+        un archivo en disco. Recibe los datos ya consolidados por el servicio.
+        """
         import openpyxl
         from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
         from openpyxl.utils import get_column_letter
@@ -542,6 +553,11 @@ class DirectivoFiniquitoService:
         metricas: Dict[str, Any],
         desglose: List[Dict[str, Any]],
     ) -> BytesIO:
+        """Compone en memoria el PDF gerencial con indicadores y tablas financieras.
+
+        Devuelve un BytesIO para StreamingResponse. Escapa los textos incorporados a
+        Paragraph para que los nombres de obra y contratista se presenten como contenido.
+        """
         from xml.sax.saxutils import escape
         from reportlab.lib import colors
         from reportlab.lib.pagesizes import letter
@@ -587,6 +603,7 @@ class DirectivoFiniquitoService:
         )
 
         def _fmt_money(monto: Decimal) -> str:
+            """Presenta un importe Decimal con símbolo monetario, miles y dos decimales."""
             return f"${monto:,.2f}"
 
         story: List[Any] = []

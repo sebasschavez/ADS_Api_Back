@@ -63,6 +63,11 @@ class CatalogoConceptosService:
     def _resolver_o_crear_subpartida(
         session: Session, nombre_partida: str, nombre_subpartida: str
     ) -> int:
+        """Obtiene o crea la jerarquía partida/subpartida y devuelve el ID de subpartida.
+
+        Los nombres vacíos se sustituyen por GENERAL. Hace flush para obtener los
+        identificadores nuevos; el servicio llamante conserva el control del commit.
+        """
         p_norm = (nombre_partida or "GENERAL").strip() or "GENERAL"
         s_norm = (nombre_subpartida or "GENERAL").strip() or "GENERAL"
 
@@ -90,6 +95,11 @@ class CatalogoConceptosService:
 
     @staticmethod
     def _resolver_o_crear_unidad(session: Session, unidad_raw: str) -> CatUnidadesMedida:
+        """Normaliza la unidad de Excel y reutiliza, crea o reactiva su catálogo.
+
+        Resuelve alias conocidos, limita la clave a 20 caracteres y usa PZA si no
+        se proporcionó una unidad. Devuelve el modelo con ID disponible tras flush.
+        """
         raw_norm = (unidad_raw or "").strip().upper()
         clave_unidad = MAPA_UNIDADES_EXCEL.get(raw_norm, raw_norm)[:20]
         if not clave_unidad:
@@ -121,6 +131,12 @@ class CatalogoConceptosService:
         descripcion: str,
         precio_referencia: Optional[Decimal] = None,
     ) -> CatConceptosMaestro:
+        """Crea o actualiza un concepto maestro identificado por su clave normalizada.
+
+        Actualiza clasificación, unidad y datos de referencia; devuelve el modelo
+        tras flush, sin commit. El catálogo es compartido por varias obras, por lo
+        que sus cambios pueden verse en todas las referencias al mismo maestro.
+        """
         clave_norm = clave_concepto.strip().upper()
         desc_norm = descripcion.strip()
         precio_val = (

@@ -48,6 +48,11 @@ def obtener_uploads_dir() -> Path:
 
 
 def _sanitizar_subcarpeta(subcarpeta: str) -> Path:
+    """Convierte una subcarpeta lógica en segmentos seguros de una ruta relativa.
+
+    Normaliza separadores y rechaza segmentos vacíos, puntos y caracteres fuera
+    de la lista permitida con HTTP 400. No crea directorios ni escribe archivos.
+    """
     crudo = subcarpeta.replace("\\", "/").strip("/")
     if not crudo:
         raise HTTPException(
